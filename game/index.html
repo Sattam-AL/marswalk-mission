@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marswalk Mission · ASTRO-HEROES</title>
+<meta name="claude:search" content="A 3D first-person Mars EVA simulator set in Gale Crater on a real NASA elevation model. Players plan a route on a layered map with slope, roughness and no-go layers, then walk it, scan for hidden hazards, re-route on site, survive a dust storm and return to the habitat. Rust-orange helmet HUD, Arabic and English. A space exploration game and route planner.">
+<meta name="description" content="ASTRO-HEROES · NASA Space Apps 2026 — plan and walk a safe astronaut EVA on real NASA terrain of Gale Crater, Mars. 3D, layered route planner, live re-routing, Arabic and English.">
+<meta name="theme-color" content="#120604">
+<meta property="og:title" content="Marswalk Mission · ASTRO-HEROES">
+<meta property="og:description" content="Plan a safe route on real NASA terrain of Gale Crater, then walk it in 3D. Scan for hidden hazards, re-route on site and get back to the habitat.">
+<meta property="og:image" content="https://sattam-al.github.io/marswalk-mission/game/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" id="favicon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<noscript><div class="noscript">This game needs JavaScript. Open this page in Safari, Chrome or another web browser, not a file preview.<br>هذه اللعبة تحتاج JavaScript. افتح الصفحة في متصفح مثل Safari أو Chrome، وليس في معاينة الملفات.</div></noscript>
+<div id="app">
+  <canvas id="gl" aria-label="3D view"></canvas>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="off">
+    <div class="visor"><i></i><b></b></div>
+    <div id="pulse"></div>
+    <div id="reticle"></div>
+    <div id="labels"></div>
+    <canvas id="compass"></canvas>
+    <div id="scores">
+      <div class="chip"><small data-t="sci"></small><b id="sSci">0</b></div>
+      <div class="chip"><small data-t="saf"></small><b id="sSaf">1000</b></div>
+      <div class="chip"><small data-t="rr"></small><b id="sRr">0</b></div>
+    </div>
+    <div id="banner" role="status" aria-live="polite"></div>
+
+    <section class="panel" id="vitals">
+      <h3 data-t="suit"></h3>
+      <div class="row"><span data-t="o2"></span><span class="v" id="o2t">100%</span></div>
+      <div class="bar"><i id="o2b"></i></div>
+      <div class="row"><span data-t="pwr"></span><span class="v" id="pwt">100%</span></div>
+      <div class="bar"><i id="pwb"></i></div>
+      <div class="row"><span data-t="hr"></span><span class="v"><span id="hrv">78</span> <small>bpm</small> <span id="hrdot">♥</span></span></div>
+      <div class="row opt"><span data-t="eva"></span><span class="v" id="eva">00:00</span></div>
+      <div class="row opt"><span data-t="walked"></span><span class="v" id="walked">0.00 km</span></div>
+    </section>
+
+    <section class="panel" id="comms">
+      <h3><span data-t="comms"></span> <em data-t="delay"></em></h3>
+      <p id="commsMsg"></p>
+      <div id="commsIn"></div>
+    </section>
+
+    <section class="panel" id="nav">
+      <h3 data-t="nav"></h3>
+      <div id="tname">–</div>
+      <div id="ttask"></div>
+      <div id="steps"></div>
+      <div class="row"><span data-t="dist"></span><span class="v" id="tdist">–</span></div>
+      <div class="row opt"><span data-t="elev"></span><span class="v" id="elev">–</span></div>
+      <div class="row"><span data-t="slope"></span><span class="v" id="slope">–</span></div>
+      <div class="bar"><i id="slb"></i></div>
+      <div class="row"><span data-t="terrain"></span><span class="pill safe" id="terr">–</span></div>
+      <div class="row opt"><span data-t="route"></span><span class="v txt" id="rstat">–</span></div>
+      <div class="row opt"><span data-t="left"></span><span class="v" id="rleft">–</span></div>
+    </section>
+
+    <div id="badges"><span id="bAuto"></span><span id="bWarp"></span><span id="bAR"></span></div>
+    <div id="bottom"><div id="hint"></div><div id="prog"><i></i></div></div>
+    <button class="panel" id="miniWrap" type="button" aria-label="Map"><canvas id="mini"></canvas></button>
+    <div id="sysbtns">
+      <button class="btn" id="bPause" type="button" aria-label="Pause">❚❚</button>
+      <button class="btn" id="bMap" type="button" aria-label="Map">M</button>
+      <button class="btn" id="bArBtn" type="button" aria-label="AR">AR</button>
+      <button class="btn" id="bMute" type="button" aria-label="Sound">🔊</button>
+    </div>
+    <div id="touch">
+      <div id="joy"><i id="joyk"></i></div>
+      <div id="tbtns">
+        <button class="btn" id="tF" type="button">F</button>
+        <button class="btn" id="tH" type="button">H</button>
+        <button class="btn" id="tR" type="button">R</button>
+        <button class="btn" id="tT" type="button">⏩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= loading ================= -->
+  <div class="screen show" id="loading">
+    <img class="logo big" id="logoL" alt="ASTRO-HEROES" width="96" height="96" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+    <div class="ltitle">MARSWALK</div>
+    <div class="lbar"><i id="lbar"></i></div>
+    <div id="lstep">…</div>
+  </div>
+
+  <!-- ================= title ================= -->
+  <div class="screen" id="title">
+    <div class="hero">
+      <div class="head"><img class="logo" id="logoT" alt="ASTRO-HEROES" width="76" height="76" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+        <div><div class="eye" data-t="eyebrow"></div><h1 data-t="title"></h1><div class="sub" data-t="subtitle"></div></div></div>
+      <p class="intro" data-t="intro"></p>
+      <div class="cta">
+        <button class="big primary" id="bGuided" type="button"><b data-t="bGuided"></b><small data-t="bGuidedSub"></small></button>
+        <button class="big" id="bPlan" type="button"><b data-t="bPlan"></b><small data-t="bPlanSub"></small></button>
+      </div>
+      <div class="opts">
+        <button class="btn" id="bAbout" type="button" data-t="bAbout"></button>
+        <button class="btn" id="bLang" type="button"></button>
+        <button class="btn" id="bQual" type="button"></button>
+        <button class="btn" id="bSound" type="button"></button>
+      </div>
+      <div class="foot"><span data-t="team"></span> · <a href="https://github.com/Sattam-AL/marswalk-mission" target="_blank" rel="noopener" data-t="repo"></a></div>
+    </div>
+  </div>
+
+  <!-- ================= planner ================= -->
+  <div class="screen" id="planner">
+    <div class="mapArea">
+      <canvas id="pmap"></canvas>
+      <div class="layers" id="layerBar"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="side">
+      <div class="sideHead"><button class="btn ghost" id="pBack" type="button" data-t="plBack"></button><h2 data-t="plTitle"></h2></div>
+      <div class="seg" id="modeSeg"><button type="button" data-m="guided" data-t="plGuided"></button><button type="button" data-m="custom" data-t="plCustom"></button></div>
+      <h4 data-t="plSites"></h4>
+      <p class="muted small" id="pickHelp"></p>
+      <div id="siteList"></div>
+      <h4 data-t="plProfile"></h4>
+      <div class="seg" id="profSeg"><button type="button" data-p="safe" data-t="pSafe"></button><button type="button" data-p="balanced" data-t="pBalanced"></button><button type="button" data-p="fast" data-t="pFast"></button></div>
+      <p class="muted small" id="profDesc"></p>
+      <h4 data-t="plStats"></h4>
+      <div class="stats" id="stats"></div>
+      <div class="o2plan"><div class="row"><span data-t="sO2"></span><span class="v" id="o2plan">–</span></div><div class="bar tall"><i id="o2planB"></i><em id="o2res"></em></div></div>
+      <p id="pWarn" class="warn"></p>
+      <h4 data-t="plProfileT"></h4>
+      <canvas id="prof"></canvas>
+      <p class="muted small" id="known"></p>
+      <div class="sideFoot"><button class="btn primary wide" id="pBegin" type="button" data-t="plBegin"></button></div>
+    </aside>
+  </div>
+
+  <!-- ================= overlays ================= -->
+  <div class="ov" id="ovPause"><div class="card">
+    <h2 data-t="paused"></h2>
+    <div class="ctl" id="ctlList"></div>
+    <div class="btns"><button class="btn primary" id="bResume" type="button" data-t="resume"></button>
+      <button class="btn" id="bRestart" type="button" data-t="restart"></button>
+      <button class="btn" id="bToPlan" type="button" data-t="toPlanner"></button>
+      <button class="btn" id="bToTitle" type="button" data-t="toTitle"></button></div></div></div>
+
+  <div class="ov" id="ovTac"><div class="tac">
+    <div class="tacHead"><h2 data-t="tacTitle"></h2><div class="layers inline" id="tacLayers"></div><button class="btn" id="bTacClose" type="button" data-t="close"></button></div>
+    <canvas id="tmap"></canvas></div></div>
+
+  <div class="ov" id="ovEnd"><div class="card wide">
+    <div class="endHead"><div><div class="eye" data-t="eyebrow"></div><h2 id="endTitle"></h2></div><div class="grade" id="grade">A</div></div>
+    <div class="endBody"><canvas id="emap"></canvas><div><div class="grid" id="endGrid"></div><p id="endNote"></p>
+      <div class="legend inline"><span><i style="background:#ffb38a"></i><b data-t="dPlan"></b></span><span><i style="background:#fff"></i><b data-t="dActual"></b></span><span><i style="background:#ff4a3d"></i><b data-t="dHaz"></b></span></div></div></div>
+    <div class="btns"><button class="btn primary" id="bAgain" type="button" data-t="again"></button><button class="btn" id="bNewPlan" type="button" data-t="newPlan"></button><button class="btn" id="bShare" type="button" data-t="share"></button></div></div></div>
+
+  <div class="ov" id="ovAbout"><div class="card wide">
+    <h2 data-t="aboutT"></h2><div id="aboutList"></div>
+    <h3 data-t="ctlTitle"></h3><div class="ctl" id="ctlList2"></div>
+    <div class="btns"><button class="btn primary" id="bAboutClose" type="button" data-t="close"></button></div></div></div>
+
+  <div id="toast" role="status"></div>
+</div>
+<script src="js/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/map.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

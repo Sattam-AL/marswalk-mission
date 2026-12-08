@@ -4,6 +4,8 @@
 
 ▶ **Play:** https://sattam-al.github.io/marswalk-mission/
 
+🛰️ **3D EVA simulator (new):** https://sattam-al.github.io/marswalk-mission/game/ — plan on a layered map, then walk Gale Crater in first person, scan for hidden hazards and re-route on site (Arabic / English, desktop and mobile).
+
 An interactive Marswalk planner on real NASA terrain of Gale Crater / Mount Sharp (English / العربية):
 - Terrain: MRO CTX stereo DTM (USGS Astrogeology / NASA), 20 m/pixel — slope (Horn 3×3) and roughness (5×5 detrended).
 - Route engine: cost grid + A* with a climb penalty and a 20 m safety buffer; slopes over 15° are no-go (illustrative thresholds, not NASA EVA limits).
@@ -16,6 +18,7 @@ An interactive Marswalk planner on real NASA terrain of Gale Crater / Mount Shar
 | Folder | Contents |
 |---|---|
 | `index.html` | Browser version of the game (route engine runs in the page) — published at the Play link |
+| `game/` | 3D first-person EVA simulator with mission planner (Three.js) — see `game/README.md` |
 | `engine/` | Python route engine (`marswalk_router.py`), Curiosity traverse builder, FastAPI server (`api.py`), Windows launcher (`start_game.bat`), API web UI (`web/`) |
 | `engine/colab/` | Ready Colab cells: route demo, Curiosity traverse, helper cells (DEM URL, Drive save, zip, layer previews) |
 | `notebooks/` | `ASTRO_HEROES_Marswalk_DEM_Ready.ipynb` — full analysis notebook (runs top to bottom, includes the engine) |
